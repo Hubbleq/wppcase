@@ -1,0 +1,97 @@
+"""Roda o SQL de sql/ (padrão BigQuery) localmente no DuckDB e exporta o consolidado.
+
+O SQL versionado é o de BigQuery. Aqui só traduzimos as poucas construções que o DuckDB
+não entende, para validar a lógica e os totais sem depender de cloud.
+
+Uso: python scripts/validate_sql.py
+"""
+import re
+import sys
+from pathlib import Path
+
+import duckdb
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent.parent
+SQL_DIR = ROOT / "sql"
+REALIZADO_CSV = ROOT / "output" / "media_performance.csv"
+PLANEJADO_CSV = ROOT / "data" / "planejado.csv"
+CONSOLIDADO_CSV = ROOT / "output" / "consolidado_planejado_realizado.csv"
+BUILD_STEPS = ["01_realizado_split.sql", "02_planejado_diario.sql", "03_consolidado.sql"]
+CHECK_STEP = "04_checagem_totais.sql"
+
+# (padrão BigQuery, equivalente DuckDB). Ordem importa: NORMALIZE antes do resto.
+TRANSLATIONS: list[tuple[str, str]] = [
+    (r"REGEXP_REPLACE\(NORMALIZE\((.+?), NFD\), r'\\pM', ''\)", r"strip_accents(\1)"),
+    (r"SPLIT\(([\w.]+), '(.)'\)\[SAFE_OFFSET\((\d+)\)\]",
+     lambda m: f"NULLIF(split_part({m[1]}, '{m[2]}', {int(m[3]) + 1}), '')"),
+    (r"\bFLOAT64\b", "DOUBLE"),
+    (r"\bINT64\b", "BIGINT"),
+]
+
+# GENERATE_DATE_ARRAY não existe no DuckDB: emulado com macro de mesmo nome e semântica.
+DUCKDB_MACROS = """
+CREATE OR REPLACE MACRO GENERATE_DATE_ARRAY(a, b) AS list_transform(
+  generate_series(CAST(a AS TIMESTAMP), CAST(b AS TIMESTAMP), INTERVAL 1 DAY),
+  lambda x: CAST(x AS DATE)
+);
+"""
+
+
+def to_duckdb(sql: str) -> str:
+    for pattern, replacement in TRANSLATIONS:
+        sql = re.sub(pattern, replacement, sql)
+    return sql
+
+
+def load_sources(con: duckdb.DuckDBPyConnection, realizado: Path = REALIZADO_CSV,
+                 planejado: Path = PLANEJADO_CSV) -> None:
+    con.execute("CREATE SCHEMA IF NOT EXISTS case_dataops")
+    con.execute(DUCKDB_MACROS)
+    con.execute(
+        "CREATE OR REPLACE TABLE case_dataops.media_performance AS "
+        "SELECT * FROM read_csv(?, header = true, types = {'date': 'DATE'})",
+        [str(realizado)],
+    )
+    con.execute(
+        "CREATE OR REPLACE TABLE case_dataops.planejado AS "
+        "SELECT * FROM read_csv(?, header = true, "
+        "types = {'periodo_inicio': 'DATE', 'periodo_fim': 'DATE'})",
+        [str(planejado)],
+    )
+
+
+def run_file(con: duckdb.DuckDBPyConnection, name: str) -> duckdb.DuckDBPyRelation | None:
+    return con.sql(to_duckdb((SQL_DIR / name).read_text(encoding="utf-8")))
+
+
+def build(con: duckdb.DuckDBPyConnection, realizado: Path = REALIZADO_CSV,
+          planejado: Path = PLANEJADO_CSV) -> pd.DataFrame:
+    """Carrega as fontes, cria as views/tabela e devolve a checagem de totais."""
+    load_sources(con, realizado, planejado)
+    for step in BUILD_STEPS:
+        run_file(con, step)
+    return run_file(con, CHECK_STEP).df()
+
+
+def export_consolidado(con: duckdb.DuckDBPyConnection) -> int:
+    df = con.sql("SELECT * FROM case_dataops.consolidado "
+                 "ORDER BY data, origem, formato, objetivo").df()
+    df.to_csv(CONSOLIDADO_CSV, index=False, encoding="utf-8")
+    return len(df)
+
+
+def main() -> int:
+    if not REALIZADO_CSV.exists():
+        print(f"{REALIZADO_CSV} não encontrado. Rode antes: python -m src.main")
+        return 1
+    con = duckdb.connect()
+    checks = build(con)
+    print(checks.to_string(index=False))
+    rows = export_consolidado(con)
+    print(f"\n{rows} linhas exportadas em {CONSOLIDADO_CSV.relative_to(ROOT)}")
+    return 0 if checks["ok"].all() else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
