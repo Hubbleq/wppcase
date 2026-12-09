@@ -2,7 +2,7 @@
 
 Pipeline em Python que autentica na API de relatórios, gera e baixa `transactions`, `products`
 e `media_performance`, cruza transações com produtos e salva tudo em `output/`. O cruzamento
-Realizado x Planejado está em SQL padrão BigQuery, validado localmente com DuckDB.
+Realizado x Planejado está em SQL padrão BigQuery, validado no DuckDB e no BigQuery Sandbox.
 
 ## Fluxo
 
@@ -94,7 +94,6 @@ Vazio é NULL, não zero: um dia sem linha pode ser falta de entrega ou um dia f
 
 ## Limitações conhecidas
 
-- O SQL foi validado só no DuckDB, não num BigQuery real. Os passos para rodar no BigQuery Sandbox estão abaixo.
 - `generate_report` passa pelo mesmo retry das outras chamadas. Se der timeout depois de o servidor criar o relatório, o retry gera um segundo process_id. Não quebra nada, mas sobra um relatório órfão.
 - O dado é sintético: 149 linhas têm mais clicks que impressions. Registrei na checagem de qualidade e não filtrei.
 
@@ -104,6 +103,8 @@ Vazio é NULL, não zero: um dia sem linha pode ser falta de entrega ou um dia f
 2. Crie a tabela `media_performance` a partir de `output/media_performance.csv` (upload, schema automático, `date` como DATE).
 3. Crie a tabela `planejado` a partir de `data/planejado.csv` (`periodo_inicio` e `periodo_fim` como DATE).
 4. Rode os arquivos de `sql/` em ordem, de `01` a `05`.
+
+No BigQuery Sandbox, a `04` e a `05` deram os mesmos resultados do DuckDB (tabelas abaixo).
 
 No Sandbox, `CREATE OR REPLACE TABLE` funciona, mas a tabela expira em 60 dias.
 
