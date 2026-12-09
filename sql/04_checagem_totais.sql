@@ -1,5 +1,4 @@
--- Confere que nenhuma etapa criou ou perdeu volume: total na origem x total no consolidado.
--- Tolerância de 1e-6 só para absorver ruído de ponto flutuante da divisão do planejado.
+-- Total na origem x total no consolidado. A tolerância cobre só o ruído da divisão em FLOAT64.
 WITH totais AS (
   SELECT 'clicks_realizado' AS metrica,
     (SELECT SUM(CAST(clicks AS FLOAT64)) FROM case_dataops.media_performance) AS total_origem,

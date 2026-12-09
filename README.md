@@ -35,21 +35,6 @@ python scripts/validate_sql.py
 pytest -q
 ```
 
-## Estrutura
-
-| Caminho | Conteúdo |
-|---|---|
-| `src/config.py` | Leitura do `.env`; segredos fora do `repr` |
-| `src/api_client.py` | POST com retry e backoff exponencial |
-| `src/auth.py` | Token com cache, renovação por `expires_in` e no 401 |
-| `src/extract.py` | `generate_report`, polling do `check_report` e `get_data` |
-| `src/transform.py` | Join transactions x products e flatten do media_performance |
-| `src/export.py` | Escrita de JSON bruto, CSVs e process_id |
-| `src/main.py` | Orquestração e CLI |
-| `sql/01..03_*.sql` | Split da taxonomia, planejado diário e consolidado |
-| `sql/04_checagem_totais.sql` | Totais de origem x consolidado |
-| `scripts/validate_sql.py` | Executa o SQL BigQuery no DuckDB |
-
 ## Saídas
 
 | Arquivo | Conteúdo |

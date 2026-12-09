@@ -1,7 +1,5 @@
--- Realizado com a taxonomia da campanha separada em 5 colunas.
--- Padrão: origem_formato_objetivo_audiência_região.
--- Acentos removidos (NFD + remoção de marcas) para "Conversão" e "Conversao" virarem a mesma chave.
--- A API não entrega receita no media_performance; "cost" é usado como receita realizada (ver README).
+-- Campanha separada em origem_formato_objetivo_audiência_região, sem acentos.
+-- A API não traz receita: cost é usado como receita realizada.
 CREATE OR REPLACE VIEW case_dataops.realizado_split AS
 WITH normalizado AS (
   SELECT

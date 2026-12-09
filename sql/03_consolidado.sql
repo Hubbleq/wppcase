@@ -1,7 +1,5 @@
--- Visão final realizado x planejado por origem, formato, objetivo e data.
--- O realizado é agregado antes do join: ele tem audiência/região e o planejado não,
--- então juntar linha a linha replicaria o planejado e inflaria os totais.
--- FULL OUTER JOIN preserva dia/dimensão que só existe de um dos lados.
+-- Realizado x planejado por origem, formato, objetivo e data.
+-- Os dois lados são agregados antes do join para nenhuma linha ser contada duas vezes.
 CREATE OR REPLACE TABLE case_dataops.consolidado AS
 WITH realizado AS (
   SELECT
@@ -15,7 +13,6 @@ WITH realizado AS (
   GROUP BY origem, formato, objetivo, data
 ),
 planejado AS (
-  -- Agrega por segurança caso o CSV traga dois planos para a mesma chave e dia.
   SELECT
     origem,
     formato,

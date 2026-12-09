@@ -1,6 +1,4 @@
--- Planejado aberto em uma linha por dia do período (início e fim inclusivos).
--- Clicks e receita divididos igualmente pelos dias, em FLOAT64 e sem arredondamento,
--- para a soma diária reconstituir o total planejado.
+-- Uma linha por dia do período, com clicks e receita divididos igualmente e sem arredondar.
 CREATE OR REPLACE VIEW case_dataops.planejado_diario AS
 WITH periodo AS (
   SELECT
