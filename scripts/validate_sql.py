@@ -8,6 +8,7 @@ Uso: python scripts/validate_sql.py
 import re
 import sys
 from pathlib import Path
+from typing import Callable
 
 import duckdb
 import pandas as pd
@@ -20,11 +21,14 @@ CONSOLIDADO_CSV = ROOT / "output" / "consolidado_planejado_realizado.csv"
 BUILD_STEPS = ["01_realizado_split.sql", "02_planejado_diario.sql", "03_consolidado.sql"]
 CHECK_STEP = "04_checagem_totais.sql"
 
-# (padrão BigQuery, equivalente DuckDB). Ordem importa: NORMALIZE antes do resto.
-TRANSLATIONS: list[tuple[str, str]] = [
+# Pares (regex BigQuery, substituto DuckDB), aplicados em ordem.
+TRANSLATIONS: list[tuple[str, str | Callable[[re.Match[str]], str]]] = [
+    # remoção de acento: NORMALIZE + REGEXP_REPLACE -> strip_accents
     (r"REGEXP_REPLACE\(NORMALIZE\((.+?), NFD\), r'\\pM', ''\)", r"strip_accents(\1)"),
+    # SPLIT(x)[SAFE_OFFSET(n)] -> split_part (índice 1-based); NULLIF mantém o NULL do SAFE_OFFSET
     (r"SPLIT\(([\w.]+), '(.)'\)\[SAFE_OFFSET\((\d+)\)\]",
      lambda m: f"NULLIF(split_part({m[1]}, '{m[2]}', {int(m[3]) + 1}), '')"),
+    # tipos com nome diferente
     (r"\bFLOAT64\b", "DOUBLE"),
     (r"\bINT64\b", "BIGINT"),
 ]

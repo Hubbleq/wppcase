@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 
 # A doc fala em 1h, mas a API devolve expires_in=600; confiamos no valor retornado.
 DEFAULT_EXPIRES_IN = 600
+# renova antes do vencimento para o token não expirar no meio de uma chamada
 RENEW_MARGIN_S = 30
 
 

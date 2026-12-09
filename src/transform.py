@@ -50,7 +50,8 @@ def join_transactions_products(transactions: dict[str, Any],
     """Uma linha por produto. Base no products para não perder item sem transação."""
     trx = transactions_to_df(transactions)
     prd = products_to_df(products)
-    # many_to_one garante que transaction_id é único em transactions e evita duplicar produto.
+    # many_to_one: transaction_id repetido em transactions quebra em vez de duplicar produto.
+    # indicator gera a coluna _merge, usada para contar produtos sem transação.
     merged = prd.merge(trx, on="transaction_id", how="left", validate="many_to_one",
                        indicator=True)
     _log_orphans(merged, trx, prd)

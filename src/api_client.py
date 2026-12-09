@@ -51,8 +51,10 @@ class ApiClient:
                     self.url, json=payload, headers=headers, timeout=self.timeout
                 )
             except NETWORK_ERRORS as exc:
+                # erro de rede: espera e tenta de novo
                 self._wait_or_raise(attempt, resource, f"erro de rede: {type(exc).__name__}")
             else:
+                # status final: devolve ou levanta erro sem retry
                 if response.status_code not in RETRYABLE_STATUS:
                     return self._check(response, resource)
                 self._wait_or_raise(attempt, resource, f"HTTP {response.status_code}", response)

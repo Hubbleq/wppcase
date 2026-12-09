@@ -5,7 +5,7 @@ import duckdb
 import pandas as pd
 import pytest
 
-from scripts.validate_sql import build, to_duckdb
+from scripts.validate_sql import CHECK_STEP, build, run_file, to_duckdb
 
 REALIZADO = """date,platform,campaign_name,clicks,impressions,cost
 2026-11-01,Meta,Meta_Video_Conversão_Homem-28_PR,10,100,5.5
@@ -20,17 +20,18 @@ GoogleAds,Search,Leads,2026-11-01,2026-11-02,5,1
 
 
 @pytest.fixture
-def built(tmp_path: Path) -> tuple[duckdb.DuckDBPyConnection, pd.DataFrame]:
+def con(tmp_path: Path) -> duckdb.DuckDBPyConnection:
     realizado, planejado = tmp_path / "r.csv", tmp_path / "p.csv"
     realizado.write_text(REALIZADO, encoding="utf-8")
     planejado.write_text(PLANEJADO, encoding="utf-8")
     connection = duckdb.connect()
-    return connection, build(connection, realizado, planejado)
+    build(connection, realizado, planejado)
+    return connection
 
 
 @pytest.fixture
-def con(built) -> duckdb.DuckDBPyConnection:
-    return built[0]
+def checagem(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
+    return run_file(con, CHECK_STEP).df()
 
 
 def test_translation_of_bigquery_constructs() -> None:
@@ -66,5 +67,5 @@ def test_full_outer_join_keeps_both_sides(con) -> None:
     assert only_plan == 3  # Meta 03/11 + GoogleAds 2 dias
 
 
-def test_totals_match(built) -> None:
-    assert built[1]["ok"].all()
+def test_totals_match(checagem) -> None:
+    assert checagem["ok"].all()
