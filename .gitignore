@@ -1,0 +1,12 @@
+# Segredos
+.env
+credenciais.json
+
+# Ambiente
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Dados brutos da API
+output/raw/
