@@ -21,6 +21,7 @@ SELECT
   total_origem,
   total_consolidado,
   total_consolidado - total_origem AS diferenca,
-  ABS(total_consolidado - total_origem) < 1e-6 AS ok
+  -- total NULL (tabela vazia, coluna toda nula) tem que reprovar, não passar em branco
+  COALESCE(ABS(total_consolidado - total_origem) < 1e-6, FALSE) AS ok
 FROM totais
 ORDER BY metrica;

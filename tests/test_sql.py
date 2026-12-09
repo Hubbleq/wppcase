@@ -77,3 +77,17 @@ def test_quality_counts(con) -> None:
     assert quality["campanhas_fora_do_padrao"] == 0
     assert quality["chaves_nulas_no_consolidado"] == 0
     assert quality["clicks_maior_que_impressions"] == 0
+    assert quality["valores_fora_do_dominio_do_plano"] == 1  # TikTok não está no plano
+
+
+def test_quality_flags_key_outside_plan_domain(con) -> None:
+    con.execute("INSERT INTO case_dataops.media_performance VALUES "
+                "(DATE '2026-11-01', 'Meta', 'meta_Video_Conversao_Homem-28_PR', 1, 1, 1.0)")
+    quality = {name: qtd for name, qtd, _ in run_file(con, QUALITY_STEP).fetchall()}
+    assert quality["valores_fora_do_dominio_do_plano"] == 2  # TikTok + meta minúsculo
+
+
+def test_null_total_fails_check(con) -> None:
+    con.execute("DELETE FROM case_dataops.consolidado")
+    checks = run_file(con, CHECK_STEP).df()
+    assert not checks["ok"].any()
