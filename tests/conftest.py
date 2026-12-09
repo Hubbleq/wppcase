@@ -2,7 +2,6 @@
 from typing import Any
 
 import pytest
-import requests
 
 from src.config import Settings
 
@@ -37,7 +36,3 @@ class FakeSession:
 def settings() -> Settings:
     return Settings(api_url="http://fake", client_id="id", client_secret="secret", jwt_key="jwt")
 
-
-@pytest.fixture
-def network_error() -> requests.ConnectionError:
-    return requests.ConnectionError("boom")

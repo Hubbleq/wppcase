@@ -30,14 +30,13 @@ class TokenManager:
 
     def get_token(self) -> str:
         if self._token is None or self.clock() >= self._expires_at:
-            self._refresh()
-        assert self._token is not None
+            return self._refresh()
         return self._token
 
     def invalidate(self) -> None:
         self._token = None
 
-    def _refresh(self) -> None:
+    def _refresh(self) -> str:
         try:
             body = self.client.post(self._credentials_payload()).json()
         except UnauthorizedError as exc:
@@ -48,6 +47,7 @@ class TokenManager:
         self._token = body["access_token"]
         self._expires_at = self.clock() + max(expires_in - RENEW_MARGIN_S, 0)
         logger.info("Token obtido, válido por %ss", expires_in)
+        return self._token
 
     def _credentials_payload(self) -> dict[str, Any]:
         return {

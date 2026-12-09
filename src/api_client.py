@@ -44,28 +44,27 @@ class ApiClient:
         """POST com retry. Devolve a resposta em 200/202 e levanta ApiError no resto."""
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         resource = payload.get("resource")
-        for attempt in range(self.max_retries + 1):
+        attempt = 0
+        while True:
             try:
                 response = self.session.post(
                     self.url, json=payload, headers=headers, timeout=self.timeout
                 )
             except NETWORK_ERRORS as exc:
                 self._wait_or_raise(attempt, resource, f"erro de rede: {type(exc).__name__}")
-                continue
-            if response.status_code in RETRYABLE_STATUS:
+            else:
+                if response.status_code not in RETRYABLE_STATUS:
+                    return self._check(response, resource)
                 self._wait_or_raise(attempt, resource, f"HTTP {response.status_code}", response)
-                continue
-            return self._check(response, resource)
-        raise AssertionError("inalcançável")
+            attempt += 1
 
     def _check(self, response: requests.Response, resource: Any) -> requests.Response:
         status = response.status_code
         if status in (200, 202):
             return response
-        detail = response.text[:200]
         if status == 401:
             raise UnauthorizedError(f"{resource}: não autorizado", status)
-        raise ApiError(f"{resource}: HTTP {status} - {detail}", status)
+        raise ApiError(f"{resource}: HTTP {status} - {response.text[:200]}", status)
 
     def _wait_or_raise(
         self, attempt: int, resource: Any, reason: str, response: requests.Response | None = None

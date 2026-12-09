@@ -1,4 +1,5 @@
 import pytest
+import requests
 
 from src.api_client import ApiClient, ApiError, UnauthorizedError
 from tests.conftest import FakeResponse, FakeSession
@@ -21,9 +22,9 @@ def test_retries_on_retryable_status_with_backoff(status: int) -> None:
     assert len(session.calls) == 3
 
 
-def test_retries_on_network_error(network_error) -> None:
+def test_retries_on_network_error() -> None:
     sleeps: list[float] = []
-    client, _ = make_client([network_error, FakeResponse(200, {})], sleeps)
+    client, _ = make_client([requests.ConnectionError("boom"), FakeResponse(200, {})], sleeps)
     assert client.post({"resource": "x"}).status_code == 200
     assert sleeps == [1.0]
 
