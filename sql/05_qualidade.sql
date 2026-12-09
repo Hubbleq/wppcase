@@ -12,12 +12,13 @@ SELECT 'cost_com_mais_de_2_casas', COUNT(*), TRUE
 FROM case_dataops.media_performance
 WHERE cost != ROUND(cost, 2)
 UNION ALL
--- chave que parseia mas não cruza com o plano (ex.: meta x Meta, Google Ads x GoogleAds)
+-- valor de dimensão que não aparece no plano: pega grafia (meta x Meta, Google Ads x GoogleAds).
+-- Olha cada valor isolado; combinação sem plano é esperada e já aparece no FULL OUTER JOIN.
 SELECT 'valores_fora_do_dominio_do_plano', COUNT(*), FALSE
-FROM (SELECT DISTINCT origem, formato, objetivo FROM case_dataops.realizado_split)
-WHERE origem NOT IN (SELECT origem FROM case_dataops.planejado_diario)
-  OR formato NOT IN (SELECT formato FROM case_dataops.planejado_diario)
-  OR objetivo NOT IN (SELECT objetivo FROM case_dataops.planejado_diario)
+FROM (SELECT DISTINCT origem, formato, objetivo FROM case_dataops.realizado_split) AS r
+WHERE NOT EXISTS (SELECT 1 FROM case_dataops.planejado_diario AS p WHERE p.origem = r.origem)
+  OR NOT EXISTS (SELECT 1 FROM case_dataops.planejado_diario AS p WHERE p.formato = r.formato)
+  OR NOT EXISTS (SELECT 1 FROM case_dataops.planejado_diario AS p WHERE p.objetivo = r.objetivo)
 UNION ALL
 -- mesma data e campanha com valores diferentes: tratadas como entregas distintas e somadas
 SELECT 'pares_data_campanha_repetidos', COUNT(*), FALSE
