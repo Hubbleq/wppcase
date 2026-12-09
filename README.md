@@ -106,6 +106,10 @@ Vazio é NULL, não zero: um dia sem linha pode ser falta de entrega ou um dia f
 
 No BigQuery Sandbox, a `04` e a `05` deram os mesmos resultados do DuckDB (tabelas abaixo).
 
+![Checagem de totais no BigQuery](docs/img/bigquery_04_checagem_totais.png)
+
+![Checagem de qualidade no BigQuery](docs/img/bigquery_05_qualidade.png)
+
 No Sandbox, `CREATE OR REPLACE TABLE` funciona, mas a tabela expira em 60 dias.
 
 ## Checagem de totais (execução atual)
