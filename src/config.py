@@ -35,6 +35,13 @@ def _require(name: str) -> str:
     return value
 
 
+def _report_days() -> int:
+    raw = os.getenv("REPORT_DAYS", "60")
+    if not raw.isdigit() or not 1 <= int(raw) <= 60:
+        raise ConfigError(f"REPORT_DAYS deve ser um inteiro entre 1 e 60, veio {raw!r}")
+    return int(raw)
+
+
 def load_settings(env_file: Path | None = None) -> Settings:
     load_dotenv(env_file or ROOT / ".env")
     return Settings(
@@ -42,5 +49,5 @@ def load_settings(env_file: Path | None = None) -> Settings:
         client_id=_require("CLIENT_ID"),
         client_secret=_require("CLIENT_SECRET"),
         jwt_key=_require("JWT_KEY"),
-        report_days=int(os.getenv("REPORT_DAYS", "60")),
+        report_days=_report_days(),
     )

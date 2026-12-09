@@ -10,7 +10,7 @@ from src.config import Settings
 
 logger = logging.getLogger(__name__)
 
-# A doc fala em 1h, mas a API devolve expires_in=600; confiamos no valor retornado.
+# A doc fala em 1h, mas a API já devolveu 600 e 3600; vale o expires_in da resposta.
 DEFAULT_EXPIRES_IN = 600
 # renova antes do vencimento para o token não expirar no meio de uma chamada
 RENEW_MARGIN_S = 30
@@ -44,7 +44,7 @@ class TokenManager:
             raise ApiError("Credenciais recusadas pela API (401)", 401) from exc
         if "access_token" not in body:
             raise ApiError("Resposta de autenticação sem access_token")
-        expires_in = int(body.get("expires_in", DEFAULT_EXPIRES_IN))
+        expires_in = int(body.get("expires_in") or DEFAULT_EXPIRES_IN)
         self._token = body["access_token"]
         self._expires_at = self.clock() + max(expires_in - RENEW_MARGIN_S, 0)
         logger.info("Token obtido, válido por %ss", expires_in)

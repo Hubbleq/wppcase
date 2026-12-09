@@ -43,6 +43,15 @@ def test_uses_expires_in_from_response(settings) -> None:
     assert manager.get_token() == "t2"
 
 
+def test_null_expires_in_uses_default(settings) -> None:
+    clock = Clock()
+    response = FakeResponse(200, {"access_token": "t1", "expires_in": None})
+    manager, _ = make_manager([response, token_response("t2")], settings, clock)
+    assert manager.get_token() == "t1"
+    clock.now = 571
+    assert manager.get_token() == "t2"
+
+
 def test_invalid_credentials_raise(settings) -> None:
     manager, _ = make_manager([FakeResponse(401, "Invalid client credentials")], settings, Clock())
     with pytest.raises(ApiError, match="Credenciais"):

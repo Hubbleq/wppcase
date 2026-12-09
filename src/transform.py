@@ -14,15 +14,11 @@ FINAL_COLUMNS = [
 
 def transactions_to_df(transactions: dict[str, Any]) -> pd.DataFrame:
     """Dict indexado por transaction_id -> uma linha por transação."""
-    rows = [
-        {
-            "transaction_id": tid,
-            "date": payload.get("date"),
-            "user_city": payload.get("user_data", {}).get("city"),
-            "user_state": payload.get("user_data", {}).get("state"),
-        }
-        for tid, payload in transactions.items()
-    ]
+    rows = []
+    for tid, payload in transactions.items():
+        user = payload.get("user_data") or {}
+        rows.append({"transaction_id": tid, "date": payload.get("date"),
+                     "user_city": user.get("city"), "user_state": user.get("state")})
     return pd.DataFrame(rows, columns=["transaction_id", "date", "user_city", "user_state"])
 
 

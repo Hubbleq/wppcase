@@ -37,6 +37,14 @@ def test_respects_retry_after() -> None:
     assert sleeps == [7.0]
 
 
+def test_retry_after_is_capped() -> None:
+    sleeps: list[float] = []
+    client, _ = make_client([FakeResponse(429, headers={"Retry-After": "3600"}),
+                             FakeResponse(200, {})], sleeps)
+    client.post({"resource": "x"})
+    assert sleeps == [60.0]
+
+
 def test_gives_up_after_max_retries() -> None:
     sleeps: list[float] = []
     client, session = make_client([FakeResponse(500)] * 4, sleeps)

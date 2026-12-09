@@ -8,6 +8,7 @@ import requests
 logger = logging.getLogger(__name__)
 
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+MAX_RETRY_AFTER_S = 60.0
 NETWORK_ERRORS = (requests.ConnectionError, requests.Timeout)
 
 
@@ -82,5 +83,5 @@ class ApiClient:
         # Retry-After do 429 tem prioridade sobre o backoff calculado.
         retry_after = response.headers.get("Retry-After") if response is not None else None
         if retry_after and retry_after.isdigit():
-            return float(retry_after)
+            return min(float(retry_after), MAX_RETRY_AFTER_S)
         return self.backoff_base * 2**attempt
