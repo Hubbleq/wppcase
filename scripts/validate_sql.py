@@ -80,6 +80,17 @@ def build(con: duckdb.DuckDBPyConnection, realizado: Path = REALIZADO_CSV,
     return run_file(con, CHECK_STEP).df()
 
 
+def blocking_failures(checks: pd.DataFrame, quality: pd.DataFrame) -> list[str]:
+    failures = checks.loc[~checks["ok"], "metrica"].tolist()
+    failures += quality.loc[quality["bloqueia"] & (quality["qtd"] > 0), "verificacao"].tolist()
+    return failures
+
+
+def discard_stale(path: Path) -> None:
+    # export bloqueado: o CSV da execução anterior não pode ficar parecendo válido
+    path.unlink(missing_ok=True)
+
+
 def export_consolidado(con: duckdb.DuckDBPyConnection) -> int:
     # COPY direto do DuckDB mantém inteiro como inteiro (o pandas viraria float por causa dos NULL)
     con.execute(
@@ -99,9 +110,10 @@ def main() -> int:
     quality = run_file(con, QUALITY_STEP).df()
     print(checks.to_string(index=False), end="\n\n")
     print(quality.to_string(index=False), end="\n\n")
-    blocked = quality.loc[quality["bloqueia"] & (quality["qtd"] > 0), "verificacao"].tolist()
-    if not checks["ok"].all() or blocked:
-        print(f"Consolidado não exportado: totais divergentes ou falhas em {blocked}")
+    failures = blocking_failures(checks, quality)
+    if failures:
+        discard_stale(CONSOLIDADO_CSV)
+        print(f"Consolidado não exportado, falhas em: {failures}")
         return 2
     rows = export_consolidado(con)
     print(f"{rows} linhas exportadas em {CONSOLIDADO_CSV.relative_to(ROOT)}")

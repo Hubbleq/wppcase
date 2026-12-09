@@ -5,7 +5,8 @@ import duckdb
 import pandas as pd
 import pytest
 
-from scripts.validate_sql import CHECK_STEP, QUALITY_STEP, build, run_file, to_duckdb
+from scripts.validate_sql import (CHECK_STEP, QUALITY_STEP, blocking_failures, build, discard_stale,
+                                  run_file, to_duckdb)
 
 REALIZADO = """date,platform,campaign_name,clicks,impressions,cost
 2026-11-01,Meta,Meta_Video_Conversão_Homem-28_PR,10,100,5.5
@@ -91,3 +92,14 @@ def test_null_total_fails_check(con) -> None:
     con.execute("DELETE FROM case_dataops.consolidado")
     checks = run_file(con, CHECK_STEP).df()
     assert not checks["ok"].any()
+
+
+def test_blocked_export_removes_stale_csv(con, tmp_path: Path) -> None:
+    con.execute("DELETE FROM case_dataops.consolidado")
+    checks = run_file(con, CHECK_STEP).df()
+    quality = run_file(con, QUALITY_STEP).df()
+    stale = tmp_path / "consolidado.csv"
+    stale.write_text("antigo", encoding="utf-8")
+    assert blocking_failures(checks, quality)
+    discard_stale(stale)
+    assert not stale.exists()

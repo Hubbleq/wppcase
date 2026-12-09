@@ -70,11 +70,11 @@ Vazio é NULL, não zero: um dia sem linha pode ser falta de entrega ou um dia f
 
 ## Tratamento de erros
 
-- 5xx, 429 e erros de rede: até 5 novas tentativas com backoff exponencial (1, 2, 4, 8, 16 s); o `Retry-After` do 429 tem prioridade, com teto de 60 s.
+- 500, 502, 503, 504, 429 e erros de rede: até 5 novas tentativas com backoff exponencial (1, 2, 4, 8, 16 s); o `Retry-After` do 429 tem prioridade, com teto de 60 s.
 - 400 e 404: falha imediata, sem retry, com a mensagem da API no log.
 - 401: o token é descartado e renovado uma vez; se persistir, o erro sobe.
 - Relatório que não fica pronto em 10 min: `ReportTimeoutError`.
-- O `main` encerra com código 1 e mensagem clara em erro de configuração ou de API.
+- O `main` encerra com código 1 e mensagem clara em erro de configuração, de API ou de dado inválido (JSON quebrado, transação duplicada).
 
 ## Suposições e decisões
 

@@ -53,7 +53,8 @@ def main() -> int:
     args = parse_args()
     try:
         process_id = run(load_settings(), args.process_id)
-    except (ConfigError, ApiError) as exc:
+    # ValueError cobre JSON inválido e o MergeError do pandas
+    except (ConfigError, ApiError, ValueError) as exc:
         logger.error("Falha no pipeline: %s", exc)
         return 1
     logger.info("Concluído. process_id=%s", process_id)
