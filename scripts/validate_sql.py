@@ -20,6 +20,7 @@ PLANEJADO_CSV = ROOT / "data" / "planejado.csv"
 CONSOLIDADO_CSV = ROOT / "output" / "consolidado_planejado_realizado.csv"
 BUILD_STEPS = ["01_realizado_split.sql", "02_planejado_diario.sql", "03_consolidado.sql"]
 CHECK_STEP = "04_checagem_totais.sql"
+QUALITY_STEP = "05_qualidade.sql"
 
 # Pares (regex BigQuery, substituto DuckDB), aplicados em ordem.
 TRANSLATIONS: list[tuple[str, str | Callable[[re.Match[str]], str]]] = [
@@ -95,10 +96,16 @@ def main() -> int:
         return 1
     con = duckdb.connect()
     checks = build(con)
-    print(checks.to_string(index=False))
+    quality = run_file(con, QUALITY_STEP).df()
+    print(checks.to_string(index=False), end="\n\n")
+    print(quality.to_string(index=False), end="\n\n")
+    blocked = quality.loc[quality["bloqueia"] & (quality["qtd"] > 0), "verificacao"].tolist()
+    if not checks["ok"].all() or blocked:
+        print(f"Consolidado não exportado: totais divergentes ou falhas em {blocked}")
+        return 2
     rows = export_consolidado(con)
-    print(f"\n{rows} linhas exportadas em {CONSOLIDADO_CSV.relative_to(ROOT)}")
-    return 0 if checks["ok"].all() else 2
+    print(f"{rows} linhas exportadas em {CONSOLIDADO_CSV.relative_to(ROOT)}")
+    return 0
 
 
 if __name__ == "__main__":

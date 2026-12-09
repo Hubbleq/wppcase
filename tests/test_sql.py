@@ -5,7 +5,7 @@ import duckdb
 import pandas as pd
 import pytest
 
-from scripts.validate_sql import CHECK_STEP, build, run_file, to_duckdb
+from scripts.validate_sql import CHECK_STEP, QUALITY_STEP, build, run_file, to_duckdb
 
 REALIZADO = """date,platform,campaign_name,clicks,impressions,cost
 2026-11-01,Meta,Meta_Video_Conversão_Homem-28_PR,10,100,5.5
@@ -69,3 +69,11 @@ def test_full_outer_join_keeps_both_sides(con) -> None:
 
 def test_totals_match(checagem) -> None:
     assert checagem["ok"].all()
+
+
+def test_quality_counts(con) -> None:
+    quality = {name: qtd for name, qtd, _ in run_file(con, QUALITY_STEP).fetchall()}
+    assert quality["pares_data_campanha_repetidos"] == 0
+    assert quality["campanhas_fora_do_padrao"] == 0
+    assert quality["chaves_nulas_no_consolidado"] == 0
+    assert quality["clicks_maior_que_impressions"] == 0
