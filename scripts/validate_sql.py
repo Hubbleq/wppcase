@@ -28,9 +28,10 @@ TRANSLATIONS: list[tuple[str, str | Callable[[re.Match[str]], str]]] = [
     # SPLIT(x)[SAFE_OFFSET(n)] -> split_part (índice 1-based); NULLIF mantém o NULL do SAFE_OFFSET
     (r"SPLIT\(([\w.]+), '(.)'\)\[SAFE_OFFSET\((\d+)\)\]",
      lambda m: f"NULLIF(split_part({m[1]}, '{m[2]}', {int(m[3]) + 1}), '')"),
-    # tipos com nome diferente
+    # tipos com nome diferente; cost vem com 2 casas, então DECIMAL(18,2) é exato
     (r"\bFLOAT64\b", "DOUBLE"),
     (r"\bINT64\b", "BIGINT"),
+    (r"\bNUMERIC\b", "DECIMAL(18,2)"),
 ]
 
 # GENERATE_DATE_ARRAY não existe no DuckDB: emulado com macro de mesmo nome e semântica.
@@ -79,10 +80,13 @@ def build(con: duckdb.DuckDBPyConnection, realizado: Path = REALIZADO_CSV,
 
 
 def export_consolidado(con: duckdb.DuckDBPyConnection) -> int:
-    df = con.sql("SELECT * FROM case_dataops.consolidado "
-                 "ORDER BY data, origem, formato, objetivo").df()
-    df.to_csv(CONSOLIDADO_CSV, index=False, encoding="utf-8")
-    return len(df)
+    # COPY direto do DuckDB mantém inteiro como inteiro (o pandas viraria float por causa dos NULL)
+    con.execute(
+        "COPY (SELECT * FROM case_dataops.consolidado ORDER BY data, origem, formato, objetivo) "
+        "TO ? (HEADER, DELIMITER ',')",
+        [str(CONSOLIDADO_CSV)],
+    )
+    return con.sql("SELECT COUNT(*) FROM case_dataops.consolidado").fetchall()[0][0]
 
 
 def main() -> int:

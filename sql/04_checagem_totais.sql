@@ -1,12 +1,12 @@
 -- Total na origem x total no consolidado. A tolerância cobre só o ruído da divisão em FLOAT64.
 WITH totais AS (
   SELECT 'clicks_realizado' AS metrica,
-    (SELECT SUM(CAST(clicks AS FLOAT64)) FROM case_dataops.media_performance) AS total_origem,
-    (SELECT SUM(clicks_realizado) FROM case_dataops.consolidado) AS total_consolidado
+    (SELECT CAST(SUM(clicks) AS FLOAT64) FROM case_dataops.media_performance) AS total_origem,
+    (SELECT CAST(SUM(clicks_realizado) AS FLOAT64) FROM case_dataops.consolidado) AS total_consolidado
   UNION ALL
   SELECT 'receita_realizado',
-    (SELECT SUM(CAST(cost AS FLOAT64)) FROM case_dataops.media_performance),
-    (SELECT SUM(receita_realizado) FROM case_dataops.consolidado)
+    (SELECT CAST(SUM(CAST(cost AS NUMERIC)) AS FLOAT64) FROM case_dataops.media_performance),
+    (SELECT CAST(SUM(receita_realizado) AS FLOAT64) FROM case_dataops.consolidado)
   UNION ALL
   SELECT 'clicks_planejado',
     (SELECT SUM(CAST(clicks_planejado AS FLOAT64)) FROM case_dataops.planejado),
