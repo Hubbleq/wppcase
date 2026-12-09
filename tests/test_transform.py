@@ -27,7 +27,8 @@ def test_one_row_per_product_with_final_columns() -> None:
 def test_totals_are_preserved() -> None:
     df = join_transactions_products(TRANSACTIONS, PRODUCTS)
     assert df["quantity"].sum() == 6
-    assert df["product_price"].sum() == 19.5
+    # 10.5*1 + 2*3 + 7*2
+    assert (df["product_price"] * df["quantity"]).sum() == 30.5
 
 
 def test_dates_in_dd_mm_yyyy() -> None:

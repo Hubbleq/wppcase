@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 def save_raw(data: Any, report_type: str, output_dir: Path) -> Path:
-    """JSON bruto em output/raw (fora do git) para reprocessar sem chamar a API."""
+    """JSON bruto em output/raw (fora do git), para auditoria e depuração."""
     path = output_dir / "raw" / f"{report_type}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
