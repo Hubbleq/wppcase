@@ -114,6 +114,8 @@ No Sandbox, `CREATE OR REPLACE TABLE` funciona, mas a tabela expira em 60 dias.
 
 ## Checagem de totais (execução atual)
 
+Saída do `validate_sql.py` no DuckDB. No BigQuery os números são os mesmos (prints acima).
+
 | métrica | origem | consolidado | ok |
 |---|---|---|---|
 | clicks_planejado | 37.806,00 | 37.806,00 | sim |
@@ -130,3 +132,4 @@ No Sandbox, `CREATE OR REPLACE TABLE` funciona, mas a tabela expira em 60 dias.
 | cost_com_mais_de_2_casas | 0 | sim |
 | clicks_maior_que_impressions | 149 | não |
 | pares_data_campanha_repetidos | 7 | não |
+| valores_fora_do_dominio_do_plano | 0 | não |
