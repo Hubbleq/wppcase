@@ -4,6 +4,15 @@ Pipeline em Python que autentica na API de relatórios, gera e baixa `transactio
 e `media_performance`, cruza transações com produtos e salva tudo em `output/`. O cruzamento
 Realizado x Planejado está em SQL padrão BigQuery, validado localmente com DuckDB.
 
+## Fluxo
+
+1. `auth`: obtém o token e reaproveita enquanto for válido.
+2. `extract`: chama `generate_report` com os últimos 60 dias e guarda o process_id.
+3. `extract`: faz polling do `check_report` até `ready=true`.
+4. `extract`: baixa `transactions`, `products` e `media_performance` com `get_data`.
+5. `transform` e `export`: cruza transactions x products e grava os CSVs em `output/`.
+6. `scripts/validate_sql.py`: roda o SQL sobre o media_performance e o planejado e exporta o consolidado.
+
 ## process_id
 
 ```
@@ -35,6 +44,11 @@ python scripts/validate_sql.py
 pytest -q
 ```
 
+## Configuração
+
+- `.env`: `API_URL`, `CLIENT_ID`, `CLIENT_SECRET`, `JWT_KEY` e `REPORT_DAYS` (padrão 60, máximo 60).
+- `src/config.py`: timeout HTTP, número de retries, backoff, intervalo e timeout do polling.
+
 ## Saídas
 
 | Arquivo | Conteúdo |
@@ -43,6 +57,14 @@ pytest -q
 | `output/media_performance.csv` | Realizado de mídia, base da Parte 2 |
 | `output/consolidado_planejado_realizado.csv` | Cruzamento final por origem, formato, objetivo e data |
 | `output/raw/*.json` | Respostas brutas da API (fora do git) |
+
+Colunas do consolidado:
+
+| Coluna | Descrição |
+|---|---|
+| `origem`, `formato`, `objetivo`, `data` | Chave do cruzamento |
+| `clicks_realizado`, `receita_realizado` | Soma do realizado no dia; vazio quando não houve entrega |
+| `clicks_planejado`, `receita_planejado` | Cota diária do plano; vazio quando o dia não tem plano |
 
 ## Tratamento de erros
 
@@ -58,12 +80,14 @@ pytest -q
 - **Período:** 60 dias corridos terminando hoje, inclusive, pela data local da máquina.
 - **Join transactions x products:** a base é `products`, com `left join` e `validate="many_to_one"`, para garantir uma linha por produto sem duplicar. Órfãos dos dois lados são logados. Na execução atual: 213 transações, 449 produtos, nenhum órfão.
 - **Data:** `DD/MM/AAAA` no arquivo final de transações; ISO no media_performance para facilitar o SQL.
-- **Receita realizada:** o `media_performance` não traz receita, só `clicks`, `impressions` e `cost`. Usei `cost` como receita realizada para comparar com `receita_planejado`.
+- **Receita realizada:** nenhum campo de receita cruza com o planejado. O `media_performance` só tem `clicks`, `impressions` e `cost`, então `cost` foi usado como proxy de `receita_realizado`.
+  A receita das transações não serve: não tem campanha, origem nem formato para cruzar. Com um campo de receita por campanha, a troca é de uma linha no `01_realizado_split.sql`.
 - **Acentos:** taxonomia e chaves do planejado passam por `NORMALIZE(..., NFD)` com remoção de marcas, então `Conversão` e `Conversao` viram a mesma chave.
 - **Planejado diário:** período com início e fim inclusivos, divisão igual em `FLOAT64`, sem arredondamento.
+- **Tipos do realizado:** `INT64` para clicks e `NUMERIC` para receita, somas exatas sem ruído de float.
 - **Agregação antes do join:** o realizado tem audiência e região e o planejado não. Juntar sem agregar repetiria o planejado em cada combinação e inflaria os totais.
 - **FULL OUTER JOIN** com `COALESCE` nas chaves preserva dias e dimensões que só existem de um lado.
-- **DuckDB:** o SQL versionado é BigQuery. O `validate_sql.py` traduz `NORMALIZE`, `SPLIT(...)[SAFE_OFFSET()]` e `FLOAT64`, e emula `GENERATE_DATE_ARRAY` com uma macro.
+- **DuckDB:** o SQL versionado é BigQuery. O `validate_sql.py` traduz `NORMALIZE`, `SPLIT(...)[SAFE_OFFSET()]` e os tipos, e emula `GENERATE_DATE_ARRAY` com uma macro.
 
 ## Checagem de totais (execução atual)
 
