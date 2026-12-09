@@ -19,7 +19,7 @@ Realizado x Planejado está em SQL padrão BigQuery, validado localmente com Duc
 e3acc274-139e-4c86-be29-ec19e46c5b1e   (período 2026-10-11 a 2026-12-09)
 ```
 
-Cada execução grava o process_id e o período em `output/process_id.txt`.
+A execução que gera o relatório grava o process_id e o período em `output/process_id.txt` (com `--process-id` o arquivo não muda).
 
 ## Como rodar
 
@@ -37,7 +37,7 @@ python scripts/make_env.py caminho/para/credenciais.json
 python -m src.main
 python -m src.main --process-id <id>   # reaproveita um relatório já gerado
 
-# Parte 2: roda o SQL no DuckDB, imprime a checagem de totais e exporta o consolidado
+# Parte 2: roda o SQL no DuckDB, imprime as checagens e exporta o consolidado se estiver tudo ok
 python scripts/validate_sql.py
 
 # Testes (sem rede)
@@ -63,12 +63,14 @@ Colunas do consolidado:
 | Coluna | Descrição |
 |---|---|
 | `origem`, `formato`, `objetivo`, `data` | Chave do cruzamento |
-| `clicks_realizado`, `receita_realizado` | Soma do realizado no dia; vazio quando não houve entrega |
+| `clicks_realizado`, `receita_realizado` | Soma do realizado no dia; vazio quando não há linha de realizado |
 | `clicks_planejado`, `receita_planejado` | Cota diária do plano; vazio quando o dia não tem plano |
+
+Vazio é NULL, não zero: um dia sem linha pode ser falta de entrega ou um dia fora da janela extraída. O dia corrente entra no período, mas a API ainda não tem dados dele. Em BI, `realizado - planejado` com NULL dá NULL, então trate com `COALESCE(..., 0)` só onde zero fizer sentido.
 
 ## Tratamento de erros
 
-- 5xx, 429 e erros de rede: até 5 novas tentativas com backoff exponencial (1, 2, 4, 8, 16 s); o `Retry-After` do 429 tem prioridade.
+- 5xx, 429 e erros de rede: até 5 novas tentativas com backoff exponencial (1, 2, 4, 8, 16 s); o `Retry-After` do 429 tem prioridade, com teto de 60 s.
 - 400 e 404: falha imediata, sem retry, com a mensagem da API no log.
 - 401: o token é descartado e renovado uma vez; se persistir, o erro sobe.
 - Relatório que não fica pronto em 10 min: `ReportTimeoutError`.
@@ -77,7 +79,8 @@ Colunas do consolidado:
 ## Suposições e decisões
 
 - **Validade do token:** a doc diz 1 h, mas a API já devolveu `expires_in` de 600 s e de 3600 s. O código usa o valor retornado, com margem de 30 s.
-- **Período:** 60 dias corridos terminando hoje, inclusive, pela data local da máquina.
+- **Período:** 60 dias corridos terminando hoje, inclusive, como o enunciado pede. O dia corrente volta vazio da API.
+- **Linhas repetidas no realizado:** 7 pares (data, campanha) aparecem duas vezes com valores diferentes. Não são duplicatas exatas, então tratei como entregas distintas e somei. Se fossem reprocessamento, deduplicaria pela versão mais recente.
 - **Join transactions x products:** a base é `products`, com `left join` e `validate="many_to_one"`, para garantir uma linha por produto sem duplicar. Órfãos dos dois lados são logados. Na execução atual: 213 transações, 449 produtos, nenhum órfão.
 - **Data:** `DD/MM/AAAA` no arquivo final de transações; ISO no media_performance para facilitar o SQL.
 - **Receita realizada:** nenhum campo de receita cruza com o planejado. O `media_performance` só tem `clicks`, `impressions` e `cost`, então `cost` foi usado como proxy de `receita_realizado`.
@@ -89,6 +92,21 @@ Colunas do consolidado:
 - **FULL OUTER JOIN** com `COALESCE` nas chaves preserva dias e dimensões que só existem de um lado.
 - **DuckDB:** o SQL versionado é BigQuery. O `validate_sql.py` traduz `NORMALIZE`, `SPLIT(...)[SAFE_OFFSET()]` e os tipos, e emula `GENERATE_DATE_ARRAY` com uma macro.
 
+## Limitações conhecidas
+
+- O SQL foi validado só no DuckDB, não num BigQuery real. Os passos para rodar no BigQuery Sandbox estão abaixo.
+- `generate_report` passa pelo mesmo retry das outras chamadas. Se der timeout depois de o servidor criar o relatório, o retry gera um segundo process_id. Não quebra nada, mas sobra um relatório órfão.
+- O dado é sintético: 149 linhas têm mais clicks que impressions. Registrei na checagem de qualidade e não filtrei.
+
+## Rodar o SQL no BigQuery
+
+1. No [BigQuery Sandbox](https://console.cloud.google.com/bigquery), crie um projeto e um dataset `case_dataops`.
+2. Crie a tabela `media_performance` a partir de `output/media_performance.csv` (upload, schema automático, `date` como DATE).
+3. Crie a tabela `planejado` a partir de `data/planejado.csv` (`periodo_inicio` e `periodo_fim` como DATE).
+4. Rode os arquivos de `sql/` em ordem, de `01` a `05`.
+
+No Sandbox, `CREATE OR REPLACE TABLE` funciona, mas a tabela expira em 60 dias.
+
 ## Checagem de totais (execução atual)
 
 | métrica | origem | consolidado | ok |
@@ -97,3 +115,13 @@ Colunas do consolidado:
 | clicks_realizado | 152.833,00 | 152.833,00 | sim |
 | receita_planejado | 391.349,91 | 391.349,91 | sim |
 | receita_realizado | 457.507,50 | 457.507,50 | sim |
+
+## Checagem de qualidade (execução atual)
+
+| verificação | qtd | bloqueia |
+|---|---|---|
+| campanhas_fora_do_padrao | 0 | sim |
+| chaves_nulas_no_consolidado | 0 | sim |
+| cost_com_mais_de_2_casas | 0 | sim |
+| clicks_maior_que_impressions | 149 | não |
+| pares_data_campanha_repetidos | 7 | não |
